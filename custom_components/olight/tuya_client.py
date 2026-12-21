@@ -26,6 +26,7 @@ PROTOCOL_VERSION = 3.5
 _CONNECT_TIMEOUT = 5
 # Below the ~10 s at which Tuya firmware tends to give up on a quiet socket.
 HEARTBEAT_INTERVAL = 8.0
+TELEMETRY_DP = "110"
 
 
 class OstationError(Exception):
@@ -78,7 +79,8 @@ class OstationClient:
                 if self._device is None:
                     self._device = self._connect()
                 try:
-                    return self._dps(self._device.status())
+                    dps = self._dps(self._device.status())
+                    return self._with_telemetry(dps)
                 except OstationError:
                     self._reset()
                     if attempt == 2:
@@ -88,6 +90,30 @@ class OstationClient:
                     if attempt == 2:
                         raise OstationError(str(err)) from err
             raise OstationError("unreachable")  # pragma: no cover - loop always returns or raises
+
+    def _with_telemetry(self, dps: dict) -> dict:
+        """Merge in raw datapoints the DP_QUERY reply left out.
+
+        The station does not include its raw telemetry blob (DP110) in every status reply; it
+        pushes it on its own when a bay changes. Those pushes usually arrive while we wait for a
+        heartbeat ack or a status reply, and tinytuya merges every decoded message into
+        `_historic_status`. So the union of everything seen on this socket is the current state,
+        and the explicit UPDATEDPS request makes sure a fresh DP110 is on its way for the next poll.
+        """
+        device = self._device
+        merged = dict(dps)
+        historic = getattr(device, "_historic_status", None) or {}
+        for key, value in (historic.get("dps") or {}).items():
+            merged.setdefault(key, value)
+        if TELEMETRY_DP not in dps:
+            try:
+                device.updatedps([int(TELEMETRY_DP)], nowait=True)
+            except Exception as err:  # noqa: BLE001 - best effort; the next poll retries
+                _LOGGER.debug("UPDATEDPS for DP%s failed: %s", TELEMETRY_DP, err)
+        _LOGGER.debug("status dps=%s, DP%s %s", sorted(dps),
+                      TELEMETRY_DP, "in reply" if TELEMETRY_DP in dps
+                      else ("from cache" if TELEMETRY_DP in merged else "missing"))
+        return merged
 
     def set_dp(self, dp: int, value) -> dict:
         """Write one datapoint and return the station's reply."""

@@ -62,7 +62,7 @@ async def test_station_and_four_bays_are_registered_as_devices(
         assert d.via_device_id == station.id
     ent = er.async_get(hass)
     entities = er.async_entries_for_config_entry(ent, entry.entry_id)
-    assert len(entities) == 43
+    assert len(entities) == 38
 
 
 async def test_bay_readings_match_the_payload(hass: HomeAssistant, fake_station) -> None:
@@ -71,14 +71,14 @@ async def test_bay_readings_match_the_payload(hass: HomeAssistant, fake_station)
     # AA1: full Ni-MH cell, idle.
     assert s.get("sensor.aa1_charge").state == "100"
     assert s.get("sensor.aa1_voltage").state == "1400"
-    assert s.get("sensor.aa1_current").state == "0"
-    assert s.get("sensor.aa1_byte_12").state == "25"
+    assert s.get("sensor.aa1_current").state == "0.0"
+    assert s.get("sensor.aa1_byte_12") is None
     assert s.get("sensor.aa1_chemistry").state == "Ni-MH"
     assert s.get("binary_sensor.aa1_battery_present").state == STATE_ON
     assert s.get("binary_sensor.aa1_charging").state == STATE_OFF
     # AA2: 40 % and taking 500 mA.
     assert s.get("sensor.aa2_charge").state == "40"
-    assert s.get("sensor.aa2_current").state == "500"
+    assert s.get("sensor.aa2_current").state == "500.0"
     assert s.get("binary_sensor.aa2_charging").state == STATE_ON
     # AAA1: empty bay — no fake zeros.
     assert s.get("binary_sensor.aaa1_battery_present").state == STATE_OFF
@@ -142,14 +142,14 @@ async def test_poll_picks_up_a_cell_being_inserted(
         hass: HomeAssistant, fake_station) -> None:
     await _setup(hass)
     assert hass.states.get("binary_sensor.aaa1_battery_present").state == STATE_OFF
-    fake_station.dps["110"] = _with_aaa1(bay(1, soc=10, mv=1210, ca=30, byte12=22))
+    fake_station.dps["110"] = _with_aaa1(bay(1, soc=10, mv=1210, ca=3000, byte12=22))
     before = fake_station.polls
     _advance_one_poll(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert fake_station.polls == before + 1, "the scheduled refresh did not run"
     assert hass.states.get("binary_sensor.aaa1_battery_present").state == STATE_ON
     assert hass.states.get("sensor.aaa1_voltage").state == "1210"
-    assert hass.states.get("sensor.aaa1_current").state == "300"
+    assert hass.states.get("sensor.aaa1_current").state == "300.0"
 
 
 def _advance_one_poll(hass: HomeAssistant) -> None:
@@ -192,3 +192,40 @@ async def test_heartbeat_runs_on_the_timer_and_stops_with_the_entry(
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=2 * HEARTBEAT_INTERVAL + 2))
     await hass.async_block_till_done(wait_background_tasks=True)
     assert fake_station.heartbeats == 1  # unsubscribed: nothing keeps poking a closed socket
+
+
+async def test_poll_without_telemetry_keeps_the_last_bays(
+        hass: HomeAssistant, fake_station) -> None:
+    """The station only pushes DP110 on change. A poll that carries no DP110 at all must keep
+    the bays it last decoded instead of blanking them."""
+    await _setup(hass)
+    assert hass.states.get("sensor.aa2_current").state == "500.0"
+    del fake_station.dps["110"]
+    before = fake_station.polls
+    _advance_one_poll(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert fake_station.polls == before + 1, "the scheduled refresh did not run"
+    assert hass.states.get("sensor.aa2_current").state == "500.0"
+    assert hass.states.get("binary_sensor.aa2_charging").state == STATE_ON
+
+
+async def test_retired_debug_entities_are_removed_on_setup(
+        hass: HomeAssistant, fake_station) -> None:
+    """Earlier versions created a diagnostic code sensor and a raw byte-12 sensor per bay.
+    They are removed from the registry instead of lingering as 'no longer provided'."""
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=DEVICE_ID, title="Ostation 2 Pro",
+        data={CONF_HOST: HOST, CONF_DEVICE_ID: DEVICE_ID, CONF_LOCAL_KEY: LOCAL_KEY,
+              CONF_MODEL: "Ostation 2 Pro"},
+        options={CONF_ENABLE_CONTROLS: True},
+    )
+    entry.add_to_hass(hass)
+    ent = er.async_get(hass)
+    stale = [ent.async_get_or_create("sensor", DOMAIN, f"{DEVICE_ID}_diagnostic",
+                                     config_entry=entry).entity_id,
+             ent.async_get_or_create("sensor", DOMAIN, f"{DEVICE_ID}_slot3_byte12",
+                                     config_entry=entry).entity_id]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    for entity_id in stale:
+        assert ent.async_get(entity_id) is None

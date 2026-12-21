@@ -24,7 +24,7 @@ RECORD_LEN = 17
 # Field offsets inside a record.
 _OFF_SLOT, _OFF_CHEM, _OFF_SOC, _OFF_HOURS, _OFF_MINS = 0, 1, 2, 3, 4
 _OFF_VOLTAGE = slice(8, 10)   # big-endian uint16, millivolts
-_OFF_CURRENT = slice(10, 12)  # big-endian uint16, tens of milliamps
+_OFF_CURRENT = slice(10, 12)  # big-endian uint16, tenths of a milliamp (tuya-local: scale 10 = ÷10)
 _OFF_BYTE12 = 12              # meaning unknown — see SlotState.byte12
 # Bytes 5-7 and 13-16 are zero for Ni-MH; upstream notes they carry something for Li-ion.
 
@@ -52,7 +52,7 @@ class SlotState:
     soc: int | None            # state of charge, %
     minutes: int               # elapsed charge time
     voltage: int | None        # mV
-    current: int               # mA
+    current: float             # mA
     byte12: int | None         # unknown; ~25 at rest, reported near 100 during a fast charge
     raw: str = field(repr=False, default="")
 
@@ -147,7 +147,7 @@ def _u16(chunk: bytes) -> int:
     return int.from_bytes(chunk, "big")
 
 
-def _sane(voltage: int, current: int) -> bool:
+def _sane(voltage: int, current: float) -> bool:
     return voltage <= MAX_VOLTAGE_MV and current <= MAX_CURRENT_MA
 
 
@@ -159,7 +159,9 @@ def decode_slots(value) -> dict[int, SlotState]:
         if slot not in SLOT_LABELS:
             continue
         voltage = _u16(rec[_OFF_VOLTAGE])
-        current = _u16(rec[_OFF_CURRENT]) * 10
+        # Earlier versions multiplied by 10, which turned a real 844.8 mA reading (raw 0x2100)
+        # into 84 480 mA and dropped every charging bay as implausible.
+        current = round(_u16(rec[_OFF_CURRENT]) / 10, 1)
         if not _sane(voltage, current):
             _LOGGER.debug("dropping implausible DP110 record for slot %s: %s", slot, rec.hex())
             continue
@@ -167,8 +169,9 @@ def decode_slots(value) -> dict[int, SlotState]:
         slots[slot] = SlotState(
             slot=slot,
             chemistry=CHEMISTRY.get(rec[_OFF_CHEM], "unknown"),
-            # Don't report 0% for an empty bay: that reads as a dead cell rather than no cell.
-            soc=None if empty else rec[_OFF_SOC],
+            # Don't report 0% for an empty bay (reads as a dead cell), nor while the station is still
+            # detecting the chemistry: it sends SoC 0 then, which is 'not measured yet', not 'flat'.
+            soc=None if empty or rec[_OFF_CHEM] == 0x00 else rec[_OFF_SOC],
             minutes=rec[_OFF_HOURS] * 60 + rec[_OFF_MINS],
             voltage=None if empty else voltage,
             current=current,
