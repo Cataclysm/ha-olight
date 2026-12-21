@@ -71,14 +71,14 @@ async def test_bay_readings_match_the_payload(hass: HomeAssistant, fake_station)
     # AA1: full Ni-MH cell, idle.
     assert s.get("sensor.aa1_charge").state == "100"
     assert s.get("sensor.aa1_voltage").state == "1400"
-    assert s.get("sensor.aa1_current").state == "0.0"
+    assert s.get("sensor.aa1_current").state == "0"
     assert s.get("sensor.aa1_byte_12") is None
     assert s.get("sensor.aa1_chemistry").state == "Ni-MH"
     assert s.get("binary_sensor.aa1_battery_present").state == STATE_ON
     assert s.get("binary_sensor.aa1_charging").state == STATE_OFF
     # AA2: 40 % and taking 500 mA.
     assert s.get("sensor.aa2_charge").state == "40"
-    assert s.get("sensor.aa2_current").state == "500.0"
+    assert s.get("sensor.aa2_current").state == "500"
     assert s.get("binary_sensor.aa2_charging").state == STATE_ON
     # AAA1: empty bay — no fake zeros.
     assert s.get("binary_sensor.aaa1_battery_present").state == STATE_OFF
@@ -142,14 +142,14 @@ async def test_poll_picks_up_a_cell_being_inserted(
         hass: HomeAssistant, fake_station) -> None:
     await _setup(hass)
     assert hass.states.get("binary_sensor.aaa1_battery_present").state == STATE_OFF
-    fake_station.dps["110"] = _with_aaa1(bay(1, soc=10, mv=1210, ca=3000, byte12=22))
+    fake_station.dps["110"] = _with_aaa1(bay(1, soc=10, mv=1210, ca=300, byte12=22))
     before = fake_station.polls
     _advance_one_poll(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert fake_station.polls == before + 1, "the scheduled refresh did not run"
     assert hass.states.get("binary_sensor.aaa1_battery_present").state == STATE_ON
     assert hass.states.get("sensor.aaa1_voltage").state == "1210"
-    assert hass.states.get("sensor.aaa1_current").state == "300.0"
+    assert hass.states.get("sensor.aaa1_current").state == "300"
 
 
 def _advance_one_poll(hass: HomeAssistant) -> None:
@@ -199,13 +199,13 @@ async def test_poll_without_telemetry_keeps_the_last_bays(
     """The station only pushes DP110 on change. A poll that carries no DP110 at all must keep
     the bays it last decoded instead of blanking them."""
     await _setup(hass)
-    assert hass.states.get("sensor.aa2_current").state == "500.0"
+    assert hass.states.get("sensor.aa2_current").state == "500"
     del fake_station.dps["110"]
     before = fake_station.polls
     _advance_one_poll(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert fake_station.polls == before + 1, "the scheduled refresh did not run"
-    assert hass.states.get("sensor.aa2_current").state == "500.0"
+    assert hass.states.get("sensor.aa2_current").state == "500"
     assert hass.states.get("binary_sensor.aa2_charging").state == STATE_ON
 
 

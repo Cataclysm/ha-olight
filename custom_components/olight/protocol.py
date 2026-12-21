@@ -24,7 +24,7 @@ RECORD_LEN = 17
 # Field offsets inside a record.
 _OFF_SLOT, _OFF_CHEM, _OFF_SOC, _OFF_HOURS, _OFF_MINS = 0, 1, 2, 3, 4
 _OFF_VOLTAGE = slice(8, 10)   # big-endian uint16, millivolts
-_OFF_CURRENT = slice(10, 12)  # big-endian uint16, tenths of a milliamp (tuya-local: scale 10 = ÷10)
+_OFF_CURRENT = slice(10, 12)  # little-endian uint16, tens of milliamps (unlike the voltage)
 _OFF_BYTE12 = 12              # meaning unknown — see SlotState.byte12
 # Bytes 5-7 and 13-16 are zero for Ni-MH; upstream notes they carry something for Li-ion.
 
@@ -52,7 +52,7 @@ class SlotState:
     soc: int | None            # state of charge, %
     minutes: int               # elapsed charge time
     voltage: int | None        # mV
-    current: float             # mA
+    current: int               # mA
     byte12: int | None         # unknown; ~25 at rest, reported near 100 during a fast charge
     raw: str = field(repr=False, default="")
 
@@ -143,11 +143,11 @@ def _split(buf: bytes) -> list[bytes]:
     return out
 
 
-def _u16(chunk: bytes) -> int:
-    return int.from_bytes(chunk, "big")
+def _u16(chunk: bytes, order: str = "big") -> int:
+    return int.from_bytes(chunk, order)
 
 
-def _sane(voltage: int, current: float) -> bool:
+def _sane(voltage: int, current: int) -> bool:
     return voltage <= MAX_VOLTAGE_MV and current <= MAX_CURRENT_MA
 
 
@@ -159,9 +159,10 @@ def decode_slots(value) -> dict[int, SlotState]:
         if slot not in SLOT_LABELS:
             continue
         voltage = _u16(rec[_OFF_VOLTAGE])
-        # Earlier versions multiplied by 10, which turned a real 844.8 mA reading (raw 0x2100)
-        # into 84 480 mA and dropped every charging bay as implausible.
-        current = round(_u16(rec[_OFF_CURRENT]) / 10, 1)
+        # Little-endian, unlike the voltage: a bay charging an AAA Ni-MH cell sends 20 00, which is
+        # 320 mA. Read big-endian it is 81.9 A, fails the plausibility check and blanks every busy
+        # bay. Same reading as Playcolors-co/ha-olight PR 2 and the community DP110 guide.
+        current = _u16(rec[_OFF_CURRENT], "little") * 10
         if not _sane(voltage, current):
             _LOGGER.debug("dropping implausible DP110 record for slot %s: %s", slot, rec.hex())
             continue

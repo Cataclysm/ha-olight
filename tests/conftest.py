@@ -18,12 +18,12 @@ HOST = "192.168.1.50"
 def bay(slot, chem=0x01, soc=100, hours=0, mins=0, mv=1400, ca=0, byte12=25) -> bytes:
     """One 17-byte DP110 record."""
     return (bytes([slot, chem, soc, hours, mins, 0, 0, 0]) + mv.to_bytes(2, "big")
-            + ca.to_bytes(2, "big") + bytes([byte12, 0, 0, 0, 0]))
+            + (ca // 10).to_bytes(2, "little") + bytes([byte12, 0, 0, 0, 0]))
 
 
 def telemetry(**overrides) -> str:
     """A full four-bay DP110 payload; pass slot=bytes to override a bay."""
-    default = {3: bay(3), 4: bay(4, soc=40, ca=5000), 1: bay(1, chem=0, soc=0, mv=0, byte12=0), 2: bay(2)}
+    default = {3: bay(3), 4: bay(4, soc=40, ca=500), 1: bay(1, chem=0, soc=0, mv=0, byte12=0), 2: bay(2)}
     default.update(overrides)
     return b"".join(default[s] for s in (3, 4, 1, 2)).hex()
 

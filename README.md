@@ -86,14 +86,14 @@ The integration communicates with the station over the local network only. The `
 
 Fork source: https://github.com/brianscottjones/ha-olight
 
-## Changes in the Cataclysm fork (0.2.4)
+## Changes in the Cataclysm fork (0.2.5)
 
 This fork of the Brian Jones fork keeps its read-only default and adds decoder and polling fixes
 found on a real Ostation 2 Pro:
 
-- **Current is tenths of a milliamp**, not tens (the tuya-local config scales it by ÷10). The old
-  ×10 turned a real 844.8 mA reading into 84 480 mA, failed the plausibility check and dropped
-  every charging bay.
+- **Current is little-endian** (tens of milliamps), unlike the big-endian voltage. Read
+  big-endian, a real 320 mA (`20 00`) became 81.9 A, failed the plausibility check and dropped
+  every charging bay. Same reading as Playcolors-co/ha-olight PR 2 and the community DP110 guide.
 - **No 0 % while the station is still detecting the chemistry**: it sends SoC 0 then, which means
   "not measured yet", not "flat".
 - **DP110 is kept between polls.** The station pushes its telemetry only when a bay changes and
@@ -172,7 +172,7 @@ the record's position. Layout agrees with the upstream tuya-local config.
 
 ```
 offset  0     1      2     3   4    5-7   8-9      10-11      12    13-16
-field   slot  chem   SoC%  h   min  ?     mV (BE)  mA÷10 (BE) ?     ?
+field   slot  chem   SoC%  h   min  ?     mV (BE)  mA÷10 (LE) ?     ?
               00 detecting
               01 Ni-MH
               02 Li-ion
