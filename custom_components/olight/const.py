@@ -22,7 +22,7 @@ DP_REJECTED = 108           # int    - cells rejected as unusable
 DP_TELEMETRY = 110          # raw    - per-bay live telemetry (see protocol.py)
 DP_PAUSE_ENABLED = 111      # bool   - honour the quiet-hours window
 DP_PAUSE_WINDOW = 112       # raw    - quiet-hours window: start h, start m, end h, end m
-DP_DIAGNOSTIC = 113         # int    - purpose unknown; always 0 so far; exposed as a diagnostic
+DP_DIAGNOSTIC = 113         # int    - purpose unknown; always 0 so far; not exposed
 
 WAKE_SENSITIVITY_MIN = 1
 WAKE_SENSITIVITY_MAX = 5

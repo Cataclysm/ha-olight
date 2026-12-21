@@ -23,7 +23,7 @@ def bay(slot, chem=0x01, soc=100, hours=0, mins=0, mv=1400, ca=0, byte12=25) -> 
 
 def telemetry(**overrides) -> str:
     """A full four-bay DP110 payload; pass slot=bytes to override a bay."""
-    default = {3: bay(3), 4: bay(4, soc=40, ca=50), 1: bay(1, chem=0, soc=0, mv=0, byte12=0), 2: bay(2)}
+    default = {3: bay(3), 4: bay(4, soc=40, ca=5000), 1: bay(1, chem=0, soc=0, mv=0, byte12=0), 2: bay(2)}
     default.update(overrides)
     return b"".join(default[s] for s in (3, 4, 1, 2)).hex()
 

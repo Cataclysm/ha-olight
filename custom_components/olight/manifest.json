@@ -1,11 +1,11 @@
 {
   "domain": "olight",
   "name": "Olight for Home Assistant (unofficial)",
-  "version": "0.2.0",
+  "version": "0.2.4",
   "config_flow": true,
-  "documentation": "https://github.com/brianscottjones/ha-olight",
-  "issue_tracker": "https://github.com/brianscottjones/ha-olight/issues",
-  "codeowners": ["@brianscottjones"],
+  "documentation": "https://github.com/Cataclysm/ha-olight",
+  "issue_tracker": "https://github.com/Cataclysm/ha-olight/issues",
+  "codeowners": ["@Cataclysm"],
   "requirements": ["tinytuya==1.21.1"],
   "iot_class": "local_polling",
   "integration_type": "device"

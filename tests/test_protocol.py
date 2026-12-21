@@ -72,9 +72,9 @@ def test_empty_bay_reports_none_not_zero():
 
 
 def test_charging_is_driven_by_current():
-    charging = decode_slots(payload(record(3, soc=40, ca=50)))[3]
+    charging = decode_slots(payload(record(3, soc=40, ca=5000)))[3]
     assert charging.charging is True
-    assert charging.current == 500  # the raw field is tens of milliamps
+    assert charging.current == 500.0  # the raw field is tenths of a milliamp
     assert decode_slots(payload(record(3, ca=0)))[3].charging is False
 
 
@@ -161,3 +161,17 @@ def test_pause_window_rejects_junk(value):
 def test_pause_window_round_trips():
     start, end = time(23, 59), time(5, 1)
     assert decode_pause_window(encode_pause_window(start, end)) == (start, end)
+
+
+def test_current_is_tenths_of_a_milliamp():
+    """Raw 0x2100 is 844.8 mA. Scaling it by 10 instead gave 84 480 mA, which failed the
+    plausibility check and dropped every charging bay."""
+    bay = decode_slots(payload(record(3, soc=40, ca=0x2100)))[3]
+    assert bay.current == 844.8
+
+
+def test_detecting_chemistry_reports_no_soc():
+    """While the station is still detecting the chemistry it sends SoC 0, meaning 'not measured
+    yet'. That must not read as a flat cell."""
+    bay = decode_slots(payload(record(3, chem=0x00, soc=0, mv=1300)))[3]
+    assert bay.occupied is True and bay.soc is None and bay.voltage == 1300

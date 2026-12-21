@@ -20,7 +20,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import OlightConfigEntry
-from .const import DP_DIAGNOSTIC, DP_FULLY_CHARGED, DP_REJECTED
+from .const import DP_FULLY_CHARGED, DP_REJECTED
 from .entity import OlightEntity, OlightSlotEntity
 from .protocol import SLOT_ORDER, SlotState
 
@@ -40,8 +40,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlightConfigEntry,
                             DP_FULLY_CHARGED, sclass=SensorStateClass.TOTAL_INCREASING),
         OlightStationSensor(c, entry, "rejected", "Batteries rejected",
                             DP_REJECTED, sclass=SensorStateClass.TOTAL_INCREASING),
-        OlightStationSensor(c, entry, "diagnostic", "Diagnostic code",
-                            DP_DIAGNOSTIC, diag=True),
     ]
     # Every bay always reports, whether or not a cell is in it, so the entity set is static and
     # doesn't need to appear and disappear as the user swaps batteries.
@@ -57,13 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlightConfigEntry,
             OlightSlotSensor(c, entry, slot, "current", "Current", lambda s: s.current,
                              unit=UnitOfElectricCurrent.MILLIAMPERE,
                              dclass=SensorDeviceClass.CURRENT,
-                             sclass=SensorStateClass.MEASUREMENT),
-            # Byte 12 of the record is unmapped upstream. The community first read it as a
-            # temperature (~25 at rest) but it is reported near 100 during a fast charge and
-            # tracks the *other* bay's activity, so it is exposed raw, without a unit, until
-            # someone establishes what it is.
-            OlightSlotSensor(c, entry, slot, "byte12", "Byte 12", lambda s: s.byte12,
-                             sclass=SensorStateClass.MEASUREMENT, diag=True),
+                             sclass=SensorStateClass.MEASUREMENT, precision=0),
             OlightSlotSensor(c, entry, slot, "chemistry", "Chemistry",
                              lambda s: CHEMISTRY_LABELS.get(s.chemistry, s.chemistry)),
             OlightSlotSensor(c, entry, slot, "duration", "Charging time",
@@ -96,8 +88,10 @@ class OlightSlotSensor(OlightSlotEntity, SensorEntity):
 
     def __init__(self, coordinator, entry, slot, key, name,
                  fn: Callable[[SlotState], object],
-                 unit=None, dclass=None, sclass=None, diag=False):
+                 unit=None, dclass=None, sclass=None, diag=False, precision=None):
         super().__init__(coordinator, entry, slot, key)
+        if precision is not None:
+            self._attr_suggested_display_precision = precision
         self._attr_name = name
         self._fn = fn
         self._attr_native_unit_of_measurement = unit

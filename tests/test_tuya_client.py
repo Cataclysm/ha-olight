@@ -160,3 +160,38 @@ def test_failed_heartbeat_drops_the_socket_so_the_next_poll_starts_clean(client,
     monkeypatch.setattr(FakeDevice, "heartbeat", lambda self, nowait=False: None)
     assert c.status() == {"101": True}     # reconnects without needing its retry
     assert len(FakeDevice.instances) == 2
+
+
+def test_telemetry_missing_from_the_reply_comes_from_the_socket_history(client, monkeypatch):
+    """The station pushes DP110 on its own; tinytuya keeps those pushes in _historic_status.
+    A status reply without DP110 is merged with that history and asks for a fresh DP110."""
+    monkeypatch.setattr(FakeDevice, "__init__", new_device_with({"dps": {"101": True}}))
+    updates = []
+    monkeypatch.setattr(FakeDevice, "updatedps",
+                        lambda self, dps, nowait=False: updates.append((dps, nowait)), raising=False)
+    monkeypatch.setattr(FakeDevice, "_historic_status",
+                        {"dps": {"101": False, "110": "abcd"}}, raising=False)
+    c = client.OstationClient("d" * 22, "h", "k" * 16)
+    # The reply wins over history; history only fills what the reply left out.
+    assert c.status() == {"101": True, "110": "abcd"}
+    assert updates == [([110], True)]
+
+
+def test_telemetry_in_the_reply_needs_no_refresh_request(client, monkeypatch):
+    monkeypatch.setattr(FakeDevice, "__init__", new_device_with({"dps": {"110": "beef"}}))
+    updates = []
+    monkeypatch.setattr(FakeDevice, "updatedps",
+                        lambda self, dps, nowait=False: updates.append(dps), raising=False)
+    c = client.OstationClient("d" * 22, "h", "k" * 16)
+    assert c.status() == {"110": "beef"}
+    assert updates == []
+
+
+def test_failed_refresh_request_does_not_fail_the_poll(client, monkeypatch):
+    monkeypatch.setattr(FakeDevice, "__init__", new_device_with({"dps": {"101": True}}))
+
+    def boom(self, dps, nowait=False):
+        raise OSError("socket closed")
+    monkeypatch.setattr(FakeDevice, "updatedps", boom, raising=False)
+    c = client.OstationClient("d" * 22, "h", "k" * 16)
+    assert c.status() == {"101": True}

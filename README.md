@@ -21,7 +21,7 @@ No cloud, no vendor app running in the background.
 rejected, and three fill warnings (rejected bin, AA compartment, AAA compartment).
 
 **Each bay, as its own device** — battery present, charging, charge %, voltage, current,
-chemistry (Ni-MH / Li-ion / detecting), elapsed charging time and the still-unexplained byte 12.
+chemistry (Ni-MH / Li-ion / detecting) and elapsed charging time.
 
 ## Requirements
 
@@ -86,9 +86,26 @@ The integration communicates with the station over the local network only. The `
 
 Fork source: https://github.com/brianscottjones/ha-olight
 
+## Changes in the Cataclysm fork (0.2.4)
+
+This fork of the Brian Jones fork keeps its read-only default and adds decoder and polling fixes
+found on a real Ostation 2 Pro:
+
+- **Current is tenths of a milliamp**, not tens (the tuya-local config scales it by ÷10). The old
+  ×10 turned a real 844.8 mA reading into 84 480 mA, failed the plausibility check and dropped
+  every charging bay.
+- **No 0 % while the station is still detecting the chemistry**: it sends SoC 0 then, which means
+  "not measured yet", not "flat".
+- **DP110 is kept between polls.** The station pushes its telemetry only when a bay changes and
+  often leaves it out of status replies. The client merges what tinytuya saw on the socket, asks
+  for a fresh DP110 when it is missing, and the coordinator keeps the last decoded bays when a
+  poll carries no DP110 at all, instead of blanking every bay.
+- **Debug entities retired**: the DP113 "Diagnostic code" sensor and the per-bay "Byte 12" sensors
+  are no longer created and are removed from the entity registry on setup.
+
 ## Install
 
-**HACS** → Custom repositories → add `https://github.com/Playcolors-co/ha-olight` as an
+**HACS** → Custom repositories → add `https://github.com/Cataclysm/ha-olight` as an
 Integration → install → restart Home Assistant.
 
 **Manually** → copy `custom_components/olight` into your `config/custom_components/` → restart.
@@ -112,11 +129,11 @@ cost down and the connection stable.
 
 - **Byte 12** of each bay record is unmapped. The community first read it as a temperature (~25
   at rest), but it is reported near 100 during a fast charge and appears to track the *other*
-  bay's activity, and the upstream tuya-local config leaves it unknown. It is exposed raw, as a
-  unitless diagnostic, until someone establishes what it is. Bytes 5–7 and 13–16 are zero for
+  bay's activity, and the upstream tuya-local config leaves it unknown. It is decoded but no
+  longer exposed as an entity. Bytes 5–7 and 13–16 are zero for
   Ni-MH and reportedly carry something for Li-ion; they are not decoded yet.
-- **DP113** has no known meaning and has only ever been seen at 0. It is exposed as a diagnostic
-  sensor so its behaviour can be observed; if you work out what it does, please open an issue.
+- **DP113** has no known meaning and has only ever been seen at 0. It is no longer exposed as a
+  sensor.
 - A cell keeps reporting a **ghost voltage** for a short while after you pull it. Voltage dropping
   to exactly 0 mV is the reliable "bay is empty" signal, and that is what `Battery present` uses.
 - Detection takes about **3 minutes** of probing before charging starts.

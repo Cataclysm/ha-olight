@@ -40,7 +40,12 @@ class OstationCoordinator(DataUpdateCoordinator[OstationData]):
             raise UpdateFailed(f"Ostation unreachable: {err}") from err
         # A poll that carries no telemetry still carries the booleans; decode what's there rather
         # than failing the whole update and blanking every entity.
-        return OstationData(dps=dps, slots=decode_slots(dps.get(str(DP_TELEMETRY))))
+        slots = decode_slots(dps.get(str(DP_TELEMETRY)))
+        if not slots and self.data and self.data.slots and str(DP_TELEMETRY) not in dps:
+            # No telemetry in this poll at all (not merely undecodable): the station only pushes
+            # DP110 on change, so the last decoded bays are still the current state.
+            slots = self.data.slots
+        return OstationData(dps=dps, slots=slots)
 
     async def async_heartbeat(self, _now: datetime | None = None) -> None:
         """Keep-alive between polls; driven by a Home Assistant time interval, not a thread."""
