@@ -29,7 +29,7 @@ PUBLISHED_DUMP = (
 def record(slot, chem=0x01, soc=100, hours=0, mins=0, mv=1400, ca=0, byte12=25):
     """Build one 17-byte bay record."""
     return bytes([slot, chem, soc, hours, mins, 0, 0, 0]) \
-        + mv.to_bytes(2, "big") + ca.to_bytes(2, "big") + bytes([byte12, 0, 0, 0, 0])
+        + mv.to_bytes(2, "big") + (ca // 10).to_bytes(2, "little") + bytes([byte12, 0, 0, 0, 0])
 
 
 def payload(*records):
@@ -72,9 +72,9 @@ def test_empty_bay_reports_none_not_zero():
 
 
 def test_charging_is_driven_by_current():
-    charging = decode_slots(payload(record(3, soc=40, ca=5000)))[3]
+    charging = decode_slots(payload(record(3, soc=40, ca=500)))[3]
     assert charging.charging is True
-    assert charging.current == 500.0  # the raw field is tenths of a milliamp
+    assert charging.current == 500  # the raw field is tens of milliamps, little-endian
     assert decode_slots(payload(record(3, ca=0)))[3].charging is False
 
 
@@ -163,11 +163,13 @@ def test_pause_window_round_trips():
     assert decode_pause_window(encode_pause_window(start, end)) == (start, end)
 
 
-def test_current_is_tenths_of_a_milliamp():
-    """Raw 0x2100 is 844.8 mA. Scaling it by 10 instead gave 84 480 mA, which failed the
-    plausibility check and dropped every charging bay."""
-    bay = decode_slots(payload(record(3, soc=40, ca=0x2100)))[3]
-    assert bay.current == 844.8
+def test_current_is_little_endian_tens_of_milliamps():
+    """An Ostation 2 Pro charging an AAA Ni-MH cell sends 20 00 at offset 10: 320 mA. Read
+    big-endian it is 81.9 A, which the plausibility check drops, blanking every busy bay."""
+    rec = bytearray(record(3, soc=40))
+    rec[10:12] = bytes([0x20, 0x00])
+    bay = decode_slots(payload(bytes(rec)))[3]
+    assert bay.current == 320 and bay.charging is True
 
 
 def test_detecting_chemistry_reports_no_soc():
