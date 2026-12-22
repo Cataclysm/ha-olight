@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -11,19 +13,22 @@ from .coordinator import OstationCoordinator
 from .protocol import SLOT_LABELS, SLOT_SIZE, SlotState
 
 
-def station_device_info(entry: ConfigEntry) -> DeviceInfo:
+def station_device_fields(entry: ConfigEntry) -> dict[str, Any]:
     """The station as a single Home Assistant device.
+
+    A plain dict, so setup can pass it to the device registry as keyword arguments: unpacking a
+    `DeviceInfo` is deprecated since Home Assistant 2026.12.
 
     Identifiers are keyed on the Tuya device id, which survives the station changing IP — keying on
     the host would orphan the device and its history the moment DHCP moved it.
     """
-    return DeviceInfo(
-        identifiers={(DOMAIN, entry.data[CONF_DEVICE_ID])},
-        name=entry.title,
-        manufacturer=MANUFACTURER,
-        model=entry.data.get(CONF_MODEL, DEFAULT_MODEL),
-        serial_number=entry.data[CONF_DEVICE_ID],
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.data[CONF_DEVICE_ID])},
+        "name": entry.title,
+        "manufacturer": MANUFACTURER,
+        "model": entry.data.get(CONF_MODEL, DEFAULT_MODEL),
+        "serial_number": entry.data[CONF_DEVICE_ID],
+    }
 
 
 def slot_device_info(entry: ConfigEntry, slot: int, station_id: str) -> DeviceInfo:
@@ -50,7 +55,7 @@ class OlightEntity(CoordinatorEntity[OstationCoordinator]):
         super().__init__(coordinator)
         self._entry = entry
         self._attr_unique_id = f"{entry.data[CONF_DEVICE_ID]}_{key}"
-        self._attr_device_info = station_device_info(entry)
+        self._attr_device_info = DeviceInfo(**station_device_fields(entry))
 
     @property
     def _dps(self) -> dict:
