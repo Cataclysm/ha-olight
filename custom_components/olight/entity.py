@@ -26,7 +26,7 @@ def station_device_info(entry: ConfigEntry) -> DeviceInfo:
     )
 
 
-def slot_device_info(entry: ConfigEntry, slot: int) -> DeviceInfo:
+def slot_device_info(entry: ConfigEntry, slot: int, station_id: str) -> DeviceInfo:
     """Each bay as its own device under the station.
 
     Four bays × six readings is twenty-four entities; flat under one device that is an unreadable
@@ -37,7 +37,7 @@ def slot_device_info(entry: ConfigEntry, slot: int) -> DeviceInfo:
         name=SLOT_LABELS.get(slot, f"Slot {slot}"),
         manufacturer=MANUFACTURER,
         model=f"{SLOT_SIZE.get(slot, '')} charging bay".strip(),
-        via_device=(DOMAIN, entry.data[CONF_DEVICE_ID]),
+        via_device_id=station_id,
     )
 
 
@@ -71,7 +71,7 @@ class OlightSlotEntity(CoordinatorEntity[OstationCoordinator]):
         self._entry = entry
         self._slot = slot
         self._attr_unique_id = f"{entry.data[CONF_DEVICE_ID]}_slot{slot}_{key}"
-        self._attr_device_info = slot_device_info(entry, slot)
+        self._attr_device_info = slot_device_info(entry, slot, coordinator.station_device_id)
 
     @property
     def _state(self) -> SlotState | None:

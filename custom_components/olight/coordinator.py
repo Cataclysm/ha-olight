@@ -28,6 +28,9 @@ class OstationData:
 class OstationCoordinator(DataUpdateCoordinator[OstationData]):
     """Keeps the single LAN connection warm and hands decoded state to the entities."""
 
+    # Registry id of the station device; set during entry setup, before the platforms load.
+    station_device_id: str
+
     def __init__(self, hass: HomeAssistant, client: OstationClient, name: str) -> None:
         super().__init__(hass, _LOGGER, name=f"{DOMAIN} {name}",
                          update_interval=timedelta(seconds=UPDATE_INTERVAL_SECONDS))

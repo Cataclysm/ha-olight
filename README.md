@@ -25,6 +25,7 @@ chemistry (Ni-MH / Li-ion / detecting) and elapsed charging time.
 
 ## Requirements
 
+- **Home Assistant 2026.8** or newer.
 - An **Ostation 2 Pro** on your Wi-Fi. The station needs **2.4 GHz** — it will not join a 5 GHz
   network, and it does not support Wi-Fi Direct.
 - Its Tuya **device ID** and **local key** (below).
@@ -86,6 +87,12 @@ The integration communicates with the station over the local network only. The `
 
 Fork source: https://github.com/brianscottjones/ha-olight
 
+## Changes in the Cataclysm fork (0.2.6)
+
+- **Home Assistant 2027.8 ready**: the charging bays link to the station with `via_device_id`
+  instead of the deprecated `via_device`. That field exists since Home Assistant 2026.8, which is
+  now the minimum version.
+
 ## Changes in the Cataclysm fork (0.2.5)
 
 This fork of the Brian Jones fork keeps its read-only default and adds decoder and polling fixes
@@ -105,7 +112,7 @@ found on a real Ostation 2 Pro:
 
 ## Install
 
-**HACS** → Custom repositories → add `https://github.com/Cataclysm/ha-olight` as an
+**Marketplace** (formerly HACS) → Custom repositories → add `https://github.com/Cataclysm/ha-olight` as an
 Integration → install → restart Home Assistant.
 
 **Manually** → copy `custom_components/olight` into your `config/custom_components/` → restart.
