@@ -87,6 +87,10 @@ The integration communicates with the station over the local network only. The `
 
 Fork source: https://github.com/brianscottjones/ha-olight
 
+## Changes in the Cataclysm fork (0.2.7)
+
+- No more `DeviceInfo.keys()` deprecation warning on Home Assistant 2026.12 (introduced by 0.2.6).
+
 ## Changes in the Cataclysm fork (0.2.6)
 
 - **Home Assistant 2027.8 ready**: the charging bays link to the station with `via_device_id`
