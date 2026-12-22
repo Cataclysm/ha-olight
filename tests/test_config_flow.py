@@ -91,6 +91,8 @@ async def test_reconfigure_updates_host_and_key_in_place(
     assert entry.data[CONF_HOST] == "10.0.0.7"
     assert entry.data[CONF_LOCAL_KEY] == "fedcba9876543210"
     assert entry.data[CONF_DEVICE_ID] == DEVICE_ID  # never changes: it is the identity
+    # Let the scheduled reload finish, or its heartbeat timer outlives the test.
+    await hass.async_block_till_done()
 
 
 async def test_reconfigure_rejects_a_key_that_does_not_work(
