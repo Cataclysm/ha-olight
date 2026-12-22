@@ -11,11 +11,12 @@ from datetime import timedelta
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 
 from .const import CONF_DEVICE_ID, CONF_LOCAL_KEY, DOMAIN
 from .coordinator import OstationCoordinator
+from .entity import station_device_info
 from .protocol import SLOT_LABELS
 from .tuya_client import HEARTBEAT_INTERVAL, OstationClient
 
@@ -59,6 +60,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: OlightConfigEntry) -> bo
     entry.runtime_data = coordinator
     _remove_retired_entities(hass, entry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    # The bays link to the station by its registry id, so the station has to exist before any
+    # platform registers a bay.
+    coordinator.station_device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **station_device_info(entry)
+    ).id
     # The station drops a quiet socket well inside the poll interval; a keep-alive on HA's own
     # timer stops with the entry, unlike a thread.
     entry.async_on_unload(async_track_time_interval(

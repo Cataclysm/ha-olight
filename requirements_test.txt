@@ -1,0 +1,6 @@
+# Exact pins: each pytest-homeassistant-custom-component release targets one Home Assistant version.
+pytest-homeassistant-custom-component==0.13.375  # Home Assistant 2026.10.4
+# Newer habluetooth releases break that test plugin; this is the version Home Assistant pins.
+habluetooth==7.1.2
+tinytuya==1.21.1
+ruff
